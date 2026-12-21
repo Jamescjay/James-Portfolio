@@ -70,6 +70,40 @@ const shut=()=>{rail.classList.remove('open');mb.setAttribute('aria-expanded',fa
 mb.addEventListener('click',()=>{const o=rail.classList.toggle('open');mb.setAttribute('aria-expanded',o);document.body.style.overflow=o?'hidden':''});
 addEventListener('keydown',e=>{if(e.key==='Escape')shut()});matchMedia('(min-width:821px)').addEventListener('change',e=>{if(e.matches)shut()});
 rail.querySelectorAll('ul a').forEach(a=>a.addEventListener('click',()=>{rail.classList.remove('open');document.body.style.overflow=''}));
+// Water lens: redraws the hero text as seen through the bubble, so it bends with the surface.
+function makeLens(hero,cv){
+ const g=document.createElement('canvas'),src=document.createElement('canvas'),x=src.getContext('2d'),gl=g.getContext('webgl');
+ if(!gl)return null;
+ const sh=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);return s},pr=gl.createProgram();
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D s;uniform vec2 size,c;uniform float R,t,b,d;
+ void main(){vec2 p=vec2(gl_FragCoord.x,size.y*d-gl_FragCoord.y)/d;vec2 q=(p-c)/R;vec2 n=q/vec2(1.12,.98);float a=atan(n.y,n.x);
+  float w=(.07+.05*b)*sin(3.*a+t*.9)+(.05+.04*b)*sin(5.*a-t*1.3)+.035*sin(2.*a+t*.55)+.02*sin(8.*a+t*1.8);
+  float f=1.-smoothstep(.35,.96,length(n)/(1.+w));
+  vec2 o=q*(1.-.11*f)-q*w*.35*f;
+  o+=(.022+.012*b)*f*vec2(sin(q.y*5.+t*1.7),sin(q.x*4.-t*1.4));
+  gl_FragColor=texture2D(s,(c+o*R)/size);}`));
+ gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;gl.useProgram(pr);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+ [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+ const u=n=>gl.getUniformLocation(pr,n),range=document.createRange();let last='';
+ // every letter is placed where the page really puts it, so the two layers line up
+ const letters=()=>{const o=cv.getBoundingClientRect(),out=[];
+  hero.querySelectorAll('h1,.role').forEach(el=>{const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
+   while(n=walk.nextNode()){const s=getComputedStyle(n.parentNode),up=s.textTransform==='uppercase';
+    for(let i=0;i<n.length;i++){if(!n.data[i].trim())continue;range.setStart(n,i);range.setEnd(n,i+1);const r=range.getBoundingClientRect();
+     out.push([up?n.data[i].toUpperCase():n.data[i],Math.round((r.left-o.left)*2)/2,Math.round((r.top-o.top)*2)/2,r.height,`${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`,s.color,1])}}});
+  return out};
+ return (W,H,cx,cy,R,t,b)=>{const d=Math.min(devicePixelRatio||1,2),L=letters(),key=[W,H,d,L].join();
+  if(key!==last){last=key;g.width=src.width=W*d;g.height=src.height=H*d;x.setTransform(d,0,0,d,0,0);
+   L.forEach(([ch,l,top,h,font,color,alpha])=>{x.font=font;x.fillStyle=color;x.globalAlpha=alpha;const m=x.measureText(ch),a=m.fontBoundingBoxAscent,z=m.fontBoundingBoxDescent;x.fillText(ch,l,top+(h-a-z)/2+a)});
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)}
+  gl.viewport(0,0,g.width,g.height);gl.uniform2f(u('size'),W,H);gl.uniform2f(u('c'),cx,cy);
+  gl.uniform1f(u('R'),R);gl.uniform1f(u('t'),t);gl.uniform1f(u('b'),b);gl.uniform1f(u('d'),d);gl.drawArrays(gl.TRIANGLES,0,3);return g}}
+
 // Hero: a glass bubble drifts behind the name, breathes, and leans toward the cursor.
 const hero=document.querySelector('.hero');
 if(hero){
@@ -77,6 +111,7 @@ if(hero){
  let W,H,mx=.5,my=.5,px=0,py=0,boost=0,vis=true;const N=72,TAU=Math.PI*2;
  const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth||hero.clientWidth;H=cv.clientHeight||hero.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
  size();addEventListener('resize',size);
+ const lens=makeLens(hero,cv);if(lens)hero.classList.add('wet');
  hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();mx=(e.clientX-r.left)/r.width;my=(e.clientY-r.top)/r.height;boost=1});
  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(hero);
  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -117,7 +152,9 @@ if(hero){
   ctx.restore();
   g=ctx.createLinearGradient(cx-R,cy-R,cx+R,cy+R);if(dk){g.addColorStop(0,'rgba(255,255,255,.6)');g.addColorStop(.5,'rgba(120,140,220,.2)');g.addColorStop(1,'rgba(255,255,255,.4)')}
   else{g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(150,170,225,.35)');g.addColorStop(1,'rgba(255,255,255,.9)')}
-  ctx.lineWidth=1.5;ctx.strokeStyle=g;path(pts);ctx.stroke()
+  ctx.lineWidth=1.5;ctx.strokeStyle=g;path(pts);ctx.stroke();
+  // the name goes on last, so no shine or rim ever washes a letter out
+  if(lens){ctx.save();path(pts);ctx.clip();ctx.drawImage(lens(W,H,cx,cy,R,t,boost),0,0,W,H);ctx.restore()}
  })(0)}
 
 // Walkthrough player: steps through the annotated screens like a short video.
