@@ -1,5 +1,5 @@
 const glow=document.createElement('div');glow.className='glow';document.body.prepend(glow);
-const root=document.documentElement,links=[...document.querySelectorAll('.rail a[href*="#"]')];
+const root=document.documentElement,links=[...document.querySelectorAll('.rail a[href*="#"],.rail a[data-go]')],key=a=>a.dataset.go||(a.getAttribute('href').split('#')[1]||'');
 const U='<svg viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M2 6 C25 1,50 10,98 3"/></svg>';
 // Wrap lines (<br>-separated in [data-lines]) so each can slide up from a mask.
 document.querySelectorAll('[data-lines]').forEach(el=>{
@@ -19,15 +19,23 @@ const sw=document.querySelector('.theme');
 const setMode=m=>{if(m==='dark')root.dataset.mode='dark';else delete root.dataset.mode;
   try{localStorage.setItem('theme',m)}catch(e){}
   if(sw)sw.setAttribute('aria-checked',m==='dark');paint();
-  if(!cur&&metaTheme)metaTheme.content=m==='dark'?'#000000':'#F4F6FB'};
+  if(!cur&&metaTheme)metaTheme.content=m==='dark'?'#000000':'#FFFFFF'};
 if(sw){sw.setAttribute('aria-checked',isDark());sw.addEventListener('click',()=>setMode(isDark()?'light':'dark'))}
-const worlds=new IntersectionObserver(es=>es.forEach(e=>{
-  if(!e.isIntersecting||!e.target.dataset.bg)return;const d=e.target.dataset;
+const activate=t=>{if(!t||!t.dataset.bg)return;const d=t.dataset;
   document.body.classList.toggle('copilot',d.theme==='copilot');cur={bg:d.bg,fg:d.fg,accent:d.accent};paint();
-  links.forEach(a=>a.classList.toggle('on',a.getAttribute('href').endsWith('#'+e.target.id)));
-  const wk=document.querySelector('.rail a[href="index.html#microsoft"]');if(wk&&document.getElementById('microsoft'))wk.classList.toggle('on',['microsoft','vialo','kemi','cravea'].includes(e.target.id));
-}),{threshold:.45});
-document.querySelectorAll('.scene').forEach(s=>worlds.observe(s));
+  links.forEach(a=>a.classList.toggle('on',key(a)===t.id));
+  const wk=document.querySelector('.rail a[data-go="microsoft"]');if(wk&&document.getElementById('microsoft'))wk.classList.toggle('on',['microsoft','vialo','kemi','cravea'].includes(t.id));
+  links.forEach(a=>a.classList.contains('on')?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'))};
+// The scene on the line across the middle of the screen sets the colours (the last scene at the very bottom),
+// so a tall section can never be left on the previous colour when you scroll back up.
+const scenes=[...document.querySelectorAll('.scene')];let shown=null,tick=false,wasF=false;
+const pick=()=>{tick=false;const mid=innerHeight/2;let t=scenes.find(s=>{const r=s.getBoundingClientRect();return r.top<=mid&&r.bottom>mid});
+  const ft=document.getElementById('contact'),inF=!!ft&&ft.getBoundingClientRect().top<innerHeight*.55;
+  document.body.classList.toggle('at-end',!!ft&&ft.getBoundingClientRect().top<innerHeight*.85);
+  if(inF){links.forEach(a=>{a.classList.toggle('on',a.getAttribute('href')==='#contact');a.classList.contains('on')?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current')});wasF=true;return}
+  if(t&&(t!==shown||wasF)){shown=t;wasF=false;activate(t)}};
+const queue=()=>{if(!tick){tick=true;requestAnimationFrame(pick)}};
+addEventListener('scroll',queue,{passive:true});addEventListener('resize',queue);pick();
 // Reveals + count-up.
 const count=el=>{const to=+el.dataset.to,t0=performance.now();(function f(t){const p=Math.min((t-t0)/1400,1);
   el.textContent=Math.round(to*(1-Math.pow(1-p,3))).toLocaleString()+(el.dataset.s||'');if(p<1)requestAnimationFrame(f)})(t0)};
@@ -67,7 +75,7 @@ const hero=document.querySelector('.hero');
 if(hero){
  const cv=hero.querySelector('canvas'),ctx=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  let W,H,mx=.5,my=.5,px=0,py=0,boost=0,vis=true;const N=72,TAU=Math.PI*2;
- const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=hero.clientWidth;H=hero.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
+ const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth||hero.clientWidth;H=cv.clientHeight||hero.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
  size();addEventListener('resize',size);
  hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();mx=(e.clientX-r.left)/r.width;my=(e.clientY-r.top)/r.height;boost=1});
  new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(hero);
@@ -81,18 +89,35 @@ if(hero){
   ctx.clearRect(0,0,W,H);
   // soft floor shadow so it reads as an object, not a stain
   const dk=isDark();
-  let g=ctx.createRadialGradient(cx,cy+R*1.12,0,cx,cy+R*1.12,R*.9);g.addColorStop(0,dk?'rgba(90,120,255,.14)':'rgba(40,60,120,.16)');g.addColorStop(1,dk?'rgba(90,120,255,0)':'rgba(40,60,120,0)');
+  let g=ctx.createRadialGradient(cx,cy+R*1.12,0,cx,cy+R*1.12,R*.9);g.addColorStop(0,dk?'rgba(90,120,255,.22)':'rgba(30,45,100,.28)');g.addColorStop(1,dk?'rgba(90,120,255,0)':'rgba(40,60,120,0)');
   ctx.save();ctx.translate(0,cy+R*1.12);ctx.scale(1,.18);ctx.translate(0,-(cy+R*1.12));ctx.fillStyle=g;ctx.fillRect(0,0,W,H*3);ctx.restore();
-  path(pts);g=ctx.createRadialGradient(cx-R*.35,cy-R*.45,R*.05,cx,cy,R*1.3);
-  if(dk){g.addColorStop(0,'rgba(62,68,98,.95)');g.addColorStop(.5,'rgba(24,27,42,.95)');g.addColorStop(1,'rgba(7,8,14,.95)')}
-  else{g.addColorStop(0,'rgba(255,255,255,.98)');g.addColorStop(.5,'rgba(226,232,246,.85)');g.addColorStop(1,'rgba(150,168,214,.7)')}ctx.fillStyle=g;ctx.fill();
+  // Lit from the upper left; the light slides with the cursor so the form reads as solid.
+  const lx=cx-R*(.42+(mx-.5)*.3),ly=cy-R*(.5+(my-.5)*.25);
+  path(pts);
+  g=ctx.createRadialGradient(lx,ly,R*.05,cx+R*.1,cy+R*.15,R*1.35);
+  if(dk){g.addColorStop(0,'rgba(92,102,150,1)');g.addColorStop(.35,'rgba(38,44,76,1)');g.addColorStop(.75,'rgba(12,14,28,1)');g.addColorStop(1,'rgba(4,5,12,1)')}
+  else{g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.3,'rgba(226,233,250,1)');g.addColorStop(.7,'rgba(160,178,226,1)');g.addColorStop(1,'rgba(98,120,190,1)')}
+  ctx.fillStyle=g;ctx.fill();
   ctx.save();ctx.clip();
-  g=ctx.createLinearGradient(0,cy,0,cy+R*1.1);g.addColorStop(0,'rgba(59,91,255,0)');g.addColorStop(1,dk?'rgba(90,120,255,.34)':'rgba(59,91,255,.22)');ctx.fillStyle=g;ctx.fillRect(0,cy,W,R*1.2);
-  ctx.beginPath();ctx.ellipse(cx-R*.42,cy-R*.58,R*.36,R*.15,-.6,0,TAU);g=ctx.createRadialGradient(cx-R*.42,cy-R*.58,0,cx-R*.42,cy-R*.58,R*.36);
-  g.addColorStop(0,dk?'rgba(255,255,255,.3)':'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fill();ctx.restore();
-  g=ctx.createLinearGradient(cx-R,cy-R,cx+R,cy+R);if(dk){g.addColorStop(0,'rgba(255,255,255,.7)');g.addColorStop(.5,'rgba(120,140,220,.28)');g.addColorStop(1,'rgba(255,255,255,.5)')}
-  else{g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(180,195,235,.5)');g.addColorStop(1,'rgba(255,255,255,.9)')}
-  ctx.lineWidth=2.5;ctx.strokeStyle=g;path(pts);ctx.stroke()
+  // bounce light from the floor, a cool crescent along the bottom edge
+  g=ctx.createRadialGradient(cx,cy+R*1.18,R*.2,cx,cy+R*1.18,R*1.05);
+  g.addColorStop(0,dk?'rgba(110,140,255,.55)':'rgba(120,150,255,.6)');g.addColorStop(1,'rgba(120,150,255,0)');ctx.fillStyle=g;ctx.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+  // faint iridescent tint, warm on one side and cool on the other
+  g=ctx.createRadialGradient(cx+R*.55,cy+R*.1,0,cx+R*.55,cy+R*.1,R*.7);g.addColorStop(0,dk?'rgba(255,140,200,.16)':'rgba(255,170,210,.28)');g.addColorStop(1,'rgba(255,170,210,0)');ctx.fillStyle=g;ctx.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+  g=ctx.createRadialGradient(cx-R*.5,cy+R*.45,0,cx-R*.5,cy+R*.45,R*.6);g.addColorStop(0,dk?'rgba(90,220,255,.14)':'rgba(120,230,255,.24)');g.addColorStop(1,'rgba(120,230,255,0)');ctx.fillStyle=g;ctx.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+  // fresnel rim: glass is brightest where it turns away from you
+  g=ctx.createRadialGradient(cx,cy,R*.62,cx,cy,R*1.2);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.8,dk?'rgba(160,180,255,.22)':'rgba(255,255,255,.35)');g.addColorStop(1,dk?'rgba(200,215,255,.5)':'rgba(255,255,255,.85)');ctx.fillStyle=g;ctx.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+  // soft glow, then a crisp two-pane window reflection
+  ctx.beginPath();ctx.ellipse(lx,ly,R*.34,R*.2,-.65,0,TAU);g=ctx.createRadialGradient(lx,ly,0,lx,ly,R*.34);g.addColorStop(0,dk?'rgba(255,255,255,.35)':'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fill();
+  ctx.save();ctx.translate(lx-R*.04,ly-R*.04);ctx.rotate(-.62);ctx.fillStyle=dk?'rgba(255,255,255,.55)':'rgba(255,255,255,.97)';
+  const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill()};
+  rr(-R*.21,-R*.07,R*.19,R*.14,R*.04);rr(R*.01,-R*.07,R*.19,R*.14,R*.04);ctx.restore();
+  // pinpoint kick on the lower right
+  ctx.beginPath();ctx.arc(cx+R*.5,cy+R*.52,R*.035,0,TAU);ctx.fillStyle=dk?'rgba(255,255,255,.5)':'rgba(255,255,255,.9)';ctx.fill();
+  ctx.restore();
+  g=ctx.createLinearGradient(cx-R,cy-R,cx+R,cy+R);if(dk){g.addColorStop(0,'rgba(255,255,255,.6)');g.addColorStop(.5,'rgba(120,140,220,.2)');g.addColorStop(1,'rgba(255,255,255,.4)')}
+  else{g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(150,170,225,.35)');g.addColorStop(1,'rgba(255,255,255,.9)')}
+  ctx.lineWidth=1.5;ctx.strokeStyle=g;path(pts);ctx.stroke()
  })(0)}
 
 // Walkthrough player: steps through the annotated screens like a short video.

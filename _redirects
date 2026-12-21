@@ -1,0 +1,5 @@
+# Netlify: short addresses (Netlify also does this by default with "Pretty URLs")
+/index   /          301
+/about   /about.html   200
+/microsoft   /microsoft.html   200
+/vialo   /vialo.html   200
