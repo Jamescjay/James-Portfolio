@@ -90,6 +90,10 @@ function makeLens(hero,cv){
  [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
  const u=n=>gl.getUniformLocation(pr,n),range=document.createRange();let last='';
+ // letters only move while the page settles, resizes or changes theme, so measure them only then
+ let until=0,cache=null,key='';const wake=()=>{until=performance.now()+3000};wake();
+ addEventListener('resize',wake);document.fonts&&document.fonts.ready.then(wake);
+ const mo=new MutationObserver(wake);[document.documentElement,document.body].forEach(n=>mo.observe(n,{attributes:true}));
  // every letter is placed where the page really puts it, so the two layers line up
  const letters=()=>{const o=cv.getBoundingClientRect(),out=[];
   hero.querySelectorAll('h1,.role').forEach(el=>{const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
@@ -97,7 +101,7 @@ function makeLens(hero,cv){
     for(let i=0;i<n.length;i++){if(!n.data[i].trim())continue;range.setStart(n,i);range.setEnd(n,i+1);const r=range.getBoundingClientRect();
      out.push([up?n.data[i].toUpperCase():n.data[i],Math.round((r.left-o.left)*2)/2,Math.round((r.top-o.top)*2)/2,r.height,`${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`,s.color,1])}}});
   return out};
- return (W,H,cx,cy,R,t,b)=>{const d=Math.min(devicePixelRatio||1,2),L=letters(),key=[W,H,d,L].join();
+ return (W,H,cx,cy,R,t,b)=>{const d=Math.min(devicePixelRatio||1,2);if(!cache||performance.now()<until){cache=letters();key=[W,H,d,cache].join()}const L=cache;
   if(key!==last){last=key;g.width=src.width=W*d;g.height=src.height=H*d;x.setTransform(d,0,0,d,0,0);
    L.forEach(([ch,l,top,h,font,color,alpha])=>{x.font=font;x.fillStyle=color;x.globalAlpha=alpha;const m=x.measureText(ch),a=m.fontBoundingBoxAscent,z=m.fontBoundingBoxDescent;x.fillText(ch,l,top+(h-a-z)/2+a)});
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)}
