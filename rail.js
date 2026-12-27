@@ -41,3 +41,17 @@
     window.addEventListener('resize',apply);
   }
 })();
+
+// The password screen doesn't load main.js, so it needs its own light/dark switch.
+// (Checked after the page has loaded, because main.js is added further down the page.)
+document.addEventListener('DOMContentLoaded',function(){
+  if(document.querySelector('script[src*="main.js"]'))return;
+  var sw=document.querySelector('.theme'),root=document.documentElement,meta=document.querySelector('meta[name=theme-color]');
+  var paint=function(){var dk=root.dataset.mode==='dark',s=root.style;
+    s.setProperty('--bg',dk?'#000000':'#FFFFFF');s.setProperty('--fg',dk?'#FFFFFF':'#0E1020');s.setProperty('--accent',dk?'#93A5FF':'#3B5BFF');
+    if(meta)meta.content=dk?'#000000':'#FFFFFF';if(sw)sw.setAttribute('aria-checked',dk)};
+  paint();
+  if(sw)sw.addEventListener('click',function(){var dk=root.dataset.mode!=='dark';
+    if(dk)root.dataset.mode='dark';else delete root.dataset.mode;
+    try{localStorage.setItem('theme',dk?'dark':'light')}catch(e){}paint()});
+});
