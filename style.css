@@ -1084,3 +1084,9 @@ html.nav-top main>.scene.works{row-gap:3.5rem}
 .mag .stand{padding-bottom:2rem;margin-bottom:2rem}.mag .cols p{margin-bottom:.4rem;line-height:1.65}
 .mag dl div{padding:1.1rem 0}
 }
+
+.bm i{display:flex;align-items:center;gap:.4rem}
+.bm i img{width:1.25rem;height:1.25rem;object-fit:contain}
+
+/* small screens: footer links in two tidy rows with room between them */
+@media (max-width:480px){.site-footer .links{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;justify-items:center;gap:1.9rem 3rem}.site-footer .links a{padding:.25rem 0}}
